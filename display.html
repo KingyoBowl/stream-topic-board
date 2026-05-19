@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Stream Topic Board Display</title>
+<style>
+  /* ===== 透過背景(OBS用) ===== */
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
+  }
+
+  #board {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ===== トピックカード(共通) =====
+     - 和紙風の地 + 浅葱の左帯 = 待機状態の基本デザイン
+     - position: absolute + transform で位置制御 → transitionが「びゅーん」を生む
+     ===== */
+  .topic {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    padding: 16px 22px;
+    border-radius: 6px;
+
+    /* 和紙のような淡い地 */
+    background:
+      linear-gradient(135deg, rgba(255, 250, 245, 0.96) 0%, rgba(248, 240, 232, 0.96) 100%);
+
+    /* 控えめな影 + 朱のヘアライン */
+    box-shadow:
+      0 8px 20px rgba(60, 30, 20, 0.18),
+      0 0 0 1px rgba(180, 70, 50, 0.2) inset;
+
+    color: #2a2018;
+    border-left: 4px solid #7ed4c0; /* 浅葱=待機 */
+
+    transition:
+      transform 0.7s cubic-bezier(0.34, 1.4, 0.64, 1),
+      width 0.7s cubic-bezier(0.34, 1.4, 0.64, 1),
+      height 0.7s cubic-bezier(0.34, 1.4, 0.64, 1),
+      opacity 0.5s ease,
+      filter 0.5s ease,
+      box-shadow 0.5s ease,
+      padding 0.7s ease,
+      border-left-color 0.5s ease,
+      background 0.5s ease;
+
+    will-change: transform, width, height;
+  }
+
+  .topic-label {
+    display: inline-block;
+    padding: 2px 10px;
+    margin-bottom: 6px;
+    border-radius: 2px;
+    background: rgba(126, 212, 192, 0.18);
+    color: #4a8a7c;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    transition: background 0.5s ease, color 0.5s ease, font-size 0.5s ease, padding 0.5s ease;
+  }
+
+  .topic-main {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.4;
+    word-break: break-word;
+    color: #2a2018;
+    letter-spacing: 0.04em;
+    transition: font-size 0.5s ease, color 0.5s ease;
+  }
+  .topic-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: rgba(60, 50, 40, 0.65);
+    word-break: break-word;
+    letter-spacing: 0.02em;
+    opacity: 1;
+    transition: font-size 0.5s ease, opacity 0.3s ease;
+  }
+  .topic-sub:empty { display: none; }
+
+  /* 待機状態とミニ状態ではサブを隠す。display切替ではなくopacityでちらつき防止 */
+  .topic:not(.is-active) .topic-sub {
+    opacity: 0;
+    pointer-events: none;
+    height: 0;
+    margin-top: 0;
+    overflow: hidden;
+  }
+
+  /* 右上の小さな水紋ドット(待機=浅葱) */
+  .topic::before {
+    content: '';
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #7ed4c0;
+    box-shadow: 0 0 0 3px rgba(126, 212, 192, 0.25);
+    transition: background 0.5s ease, box-shadow 0.5s ease, transform 0.5s ease;
+  }
+
+  /* ===== 状態: アクティブ(朱) ===== */
+  .topic.is-active {
+    background:
+      linear-gradient(135deg, rgba(255, 252, 248, 0.98) 0%, rgba(252, 240, 232, 0.98) 100%);
+    border-left-color: #e94b2c; /* 朱赤 */
+    box-shadow:
+      0 16px 36px rgba(233, 75, 44, 0.28),
+      0 0 0 1px rgba(233, 75, 44, 0.4) inset;
+    z-index: 10;
+  }
+  .topic.is-active .topic-main {
+    font-size: 24px;
+    color: #1a1410;
+  }
+  .topic.is-active .topic-sub  { font-size: 14px; }
+  .topic.is-active .topic-label {
+    background: rgba(233, 75, 44, 0.15);
+    color: #c43820;
+  }
+  .topic.is-active::before {
+    background: #e94b2c;
+    box-shadow: 0 0 0 3px rgba(233, 75, 44, 0.25);
+    animation: pulse-dot 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(233, 75, 44, 0.25); }
+    50%      { box-shadow: 0 0 0 6px rgba(233, 75, 44, 0.12); }
+  }
+
+  /* 「ON AIR」表示(右下、控えめに) */
+  .topic.is-active::after {
+    content: 'ON AIR';
+    position: absolute;
+    bottom: 12px;
+    right: 18px;
+    color: #c43820;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    opacity: 0.85;
+  }
+
+  /* ===== 状態: 済(墨) ===== */
+  .topic.is-done {
+    filter: grayscale(0.7);
+    opacity: 0.55;
+    border-left-color: #5a5048; /* 薄墨 */
+    background:
+      linear-gradient(135deg, rgba(245, 242, 238, 0.9) 0%, rgba(232, 228, 222, 0.9) 100%);
+  }
+  .topic.is-done .topic-main {
+    text-decoration: line-through;
+    text-decoration-color: rgba(42, 32, 24, 0.4);
+    text-decoration-thickness: 1.5px;
+    color: rgba(42, 32, 24, 0.7);
+  }
+  .topic.is-done::before {
+    background: #5a5048;
+    box-shadow: 0 0 0 3px rgba(90, 80, 72, 0.2);
+  }
+
+  /* ===== 状態: 縮小(ミニ) ===== */
+  .topic.is-mini {
+    padding: 10px 14px;
+    box-shadow:
+      0 4px 12px rgba(60, 30, 20, 0.15),
+      0 0 0 1px rgba(180, 70, 50, 0.15) inset;
+  }
+  .topic.is-mini .topic-main { font-size: 13px; }
+  .topic.is-mini .topic-label {
+    font-size: 8px;
+    padding: 1px 6px;
+    margin-bottom: 2px;
+  }
+  .topic.is-mini::before {
+    width: 6px;
+    height: 6px;
+    top: 10px;
+    right: 10px;
+    box-shadow: 0 0 0 2px rgba(126, 212, 192, 0.25);
+  }
+  .topic.is-mini.is-done::before {
+    box-shadow: 0 0 0 2px rgba(90, 80, 72, 0.2);
+  }
+
+  /* ===== 入場アニメ ===== */
+  .topic.entering {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.7) !important;
+  }
+
+  /* ===== カスケード入場・退場 =====
+     hidden状態のときは entering と同じ見た目に戻し、
+     インラインで設定する transition-delay でディレイ入場/退場させる */
+  .topic.hidden {
+    opacity: 0;
+    /* transformはJSが「ホームポジション(待機座標) + scale(0.7)」を設定する */
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="board"></div>
+
+<script>
+'use strict';
+
+/* =========================================================
+   左側一列レイアウト:
+   - 待機状態: 全カードがミニサイズで左側に縦並び
+   - アクティブ状態: 先頭がアクティブ(大)、以下がミニ
+   どちらも左端に揃え、右側は空けてキャラ/コメント領域に。
+   ========================================================= */
+
+let SCREEN_W = window.innerWidth;
+let SCREEN_H = window.innerHeight;
+
+const LAYOUT = {
+  // 左端からの余白
+  leftPad: 40,
+  // 上端からの余白(待機・アクティブ共通)
+  topPad: 60,
+
+  // 待機時のカードサイズ(サブ非表示・メインのみ)
+  idleW: 300,
+  idleH: 90,
+  idleGapY: 10,
+
+  // アクティブカードのサイズ
+  activeW: 360,
+  activeH: 118,
+
+  // アクティブ表示時のミニサイズ
+  miniW: 280,
+  miniH: 60,
+  miniGapY: 8,
+
+  // アクティブとミニ列の間の余白
+  activeBottomGap: 18,
+};
+
+const board = document.getElementById('board');
+const channel = new BroadcastChannel('stream-topic-board');
+
+let topics = [];
+let activeId = null;
+let visible = false; // 全体の表示/非表示状態。falseだと全カードがhidden
+
+// カスケードディレイ(ms)
+const CASCADE_DELAY = 90;
+
+const elements = new Map();
+
+function createTopicEl(topic) {
+  const el = document.createElement('div');
+  el.className = 'topic entering';
+  el.dataset.id = topic.id;
+  el.innerHTML = `
+    <span class="topic-label"></span>
+    <div class="topic-main"></div>
+    <div class="topic-sub"></div>
+  `;
+  el.querySelector('.topic-label').textContent = topic.label || 'THEME';
+  el.querySelector('.topic-main').textContent  = topic.main || '';
+  el.querySelector('.topic-sub').textContent   = topic.sub || '';
+  board.appendChild(el);
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      el.classList.remove('entering');
+      // 非表示状態のときは、enteringを外しても hidden が効いて隠れたままになる
+      if (!visible) el.classList.add('hidden');
+    });
+  });
+  return el;
+}
+
+function updateTopicContent(el, topic) {
+  el.querySelector('.topic-label').textContent = topic.label || 'THEME';
+  el.querySelector('.topic-main').textContent  = topic.main || '';
+  el.querySelector('.topic-sub').textContent   = topic.sub || '';
+}
+
+function removeTopicEl(id) {
+  const el = elements.get(id);
+  if (!el) return;
+  el.style.opacity = '0';
+  el.style.transform += ' scale(0.7)';
+  setTimeout(() => {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }, 500);
+  elements.delete(id);
+}
+
+function layout() {
+  if (!visible) {
+    layoutHidden();
+    return;
+  }
+  const hasActive = activeId !== null && topics.some(t => t.id === activeId);
+  if (!hasActive) layoutIdle();
+  else layoutActive();
+}
+
+// 非表示状態: 全カードを待機位置に置きつつ scale(0.7) + opacity 0 で隠す。
+// ディレイは「上から順」=配列の若い順に伸ばす(退場用)
+function layoutHidden() {
+  topics.forEach((t, i) => {
+    const el = elements.get(t.id);
+    if (!el) return;
+    // ホームポジション(待機状態と同じ座標)を計算
+    const x = LAYOUT.leftPad;
+    const y = LAYOUT.topPad + i * (LAYOUT.idleH + LAYOUT.idleGapY);
+
+    // 待機状態のクラスに揃える(済表示も維持)
+    applyClasses(el, t, { active: false, mini: false });
+    el.style.width  = LAYOUT.idleW + 'px';
+    el.style.height = LAYOUT.idleH + 'px';
+
+    // 退場ディレイ: 上から順
+    el.style.transitionDelay = (i * CASCADE_DELAY) + 'ms';
+    el.classList.add('hidden');
+    el.style.transform = `translate(${x}px, ${y}px) scale(0.7)`;
+  });
+}
+
+// 待機状態: 全カードを左側に縦一列(全て同じミニサイズ)
+function layoutIdle() {
+  topics.forEach((t, i) => {
+    const el = elements.get(t.id);
+    if (!el) return;
+    const x = LAYOUT.leftPad;
+    const y = LAYOUT.topPad + i * (LAYOUT.idleH + LAYOUT.idleGapY);
+    applyClasses(el, t, { active: false, mini: false });
+    el.style.width  = LAYOUT.idleW + 'px';
+    el.style.height = LAYOUT.idleH + 'px';
+    // 入場ディレイ: 上から順(hidden解除時に効く)
+    el.style.transitionDelay = (i * CASCADE_DELAY) + 'ms';
+    el.classList.remove('hidden');
+    el.style.transform = `translate(${x}px, ${y}px)`;
+  });
+  // 入場アニメ完了後はディレイをリセットして、状態遷移を即時に
+  scheduleResetDelays(topics.length);
+}
+
+// アクティブ状態: 先頭がアクティブ、それ以下がミニ
+function layoutActive() {
+  const active = topics.find(t => t.id === activeId);
+  const others = topics.filter(t => t.id !== activeId);
+
+  // アクティブを一番上に配置
+  if (active) {
+    const el = elements.get(active.id);
+    if (el) {
+      const x = LAYOUT.leftPad;
+      const y = LAYOUT.topPad;
+      applyClasses(el, active, { active: true, mini: false });
+      el.style.width  = LAYOUT.activeW + 'px';
+      el.style.height = LAYOUT.activeH + 'px';
+      el.style.transitionDelay = '0ms';
+      el.classList.remove('hidden');
+      el.style.transform = `translate(${x}px, ${y}px)`;
+    }
+  }
+
+  // ミニ列(アクティブの下に続けて)
+  const miniStartY = LAYOUT.topPad + LAYOUT.activeH + LAYOUT.activeBottomGap;
+  others.forEach((t, i) => {
+    const el = elements.get(t.id);
+    if (!el) return;
+    const x = LAYOUT.leftPad;
+    const y = miniStartY + i * (LAYOUT.miniH + LAYOUT.miniGapY);
+    applyClasses(el, t, { active: false, mini: true });
+    el.style.width  = LAYOUT.miniW + 'px';
+    el.style.height = LAYOUT.miniH + 'px';
+    el.style.transitionDelay = '0ms';
+    el.classList.remove('hidden');
+    el.style.transform = `translate(${x}px, ${y}px)`;
+  });
+}
+
+// カスケード入場が終わったら、以後の状態遷移はディレイなしで即「びゅーん」させる
+let resetDelaysTimer = null;
+function scheduleResetDelays(count) {
+  if (resetDelaysTimer) clearTimeout(resetDelaysTimer);
+  // 最後のカードの入場完了 = (count-1) * CASCADE_DELAY + transition本体の長さ
+  const wait = Math.max(0, (count - 1) * CASCADE_DELAY) + 800;
+  resetDelaysTimer = setTimeout(() => {
+    elements.forEach(el => { el.style.transitionDelay = '0ms'; });
+  }, wait);
+}
+
+function applyClasses(el, topic, { active, mini }) {
+  el.classList.toggle('is-active', active);
+  el.classList.toggle('is-mini', mini);
+  el.classList.toggle('is-done', !!topic.done && !active);
+}
+
+function syncTopics(newTopics, newActiveId) {
+  const newIds = new Set(newTopics.map(t => t.id));
+  for (const id of Array.from(elements.keys())) {
+    if (!newIds.has(id)) removeTopicEl(id);
+  }
+  newTopics.forEach(t => {
+    if (!elements.has(t.id)) {
+      elements.set(t.id, createTopicEl(t));
+    } else {
+      updateTopicContent(elements.get(t.id), t);
+    }
+  });
+  topics = newTopics;
+  activeId = newActiveId;
+  requestAnimationFrame(() => layout());
+}
+
+function setVisible(v) {
+  visible = !!v;
+  requestAnimationFrame(() => layout());
+}
+
+channel.onmessage = (e) => {
+  const data = e.data;
+  if (!data || !data.type) return;
+  if (data.type === 'sync') {
+    // visibleフィールドが含まれていれば反映
+    if (typeof data.visible === 'boolean') visible = data.visible;
+    syncTopics(data.topics || [], data.activeId || null);
+  } else if (data.type === 'show-all') {
+    setVisible(true);
+  } else if (data.type === 'hide-all') {
+    setVisible(false);
+  }
+};
+
+channel.postMessage({ type: 'display-ready' });
+
+window.addEventListener('resize', () => {
+  SCREEN_W = window.innerWidth;
+  SCREEN_H = window.innerHeight;
+  layout();
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Stream Topic Board Controller</title>
+<style>
+  * { box-sizing: border-box; }
+
+  :root {
+    --vermillion: #e94b2c;
+    --vermillion-dark: #c43820;
+    --asagi: #7ed4c0;
+    --asagi-dark: #4a8a7c;
+    --sumi: #2a2018;
+    --sumi-light: #5a5048;
+    --washi: #fdf8f3;
+    --paper-dark: #1f1a16;
+    --panel: #2a2520;
+    --line: #3d3530;
+  }
+
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
+    background: var(--paper-dark);
+    color: #e8e3dc;
+    min-height: 100vh;
+  }
+
+  h1 {
+    margin: 0 0 20px;
+    font-size: 20px;
+    color: var(--vermillion);
+    letter-spacing: 0.05em;
+  }
+
+  .container { max-width: 820px; margin: 0 auto; }
+
+  .panel {
+    background: var(--panel);
+    border-radius: 6px;
+    padding: 20px;
+    margin-bottom: 16px;
+    border: 1px solid var(--line);
+  }
+
+  .panel h2 {
+    margin: 0 0 14px;
+    font-size: 13px;
+    color: var(--asagi);
+    letter-spacing: 0.1em;
+    font-weight: 700;
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    color: #9a9088;
+    margin-bottom: 6px;
+    letter-spacing: 0.05em;
+  }
+
+  input[type="text"], textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper-dark);
+    color: #e8e3dc;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 50px; }
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--vermillion);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .field { margin-bottom: 12px; }
+
+  button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity 0.15s, transform 0.1s;
+    letter-spacing: 0.05em;
+  }
+  button:hover { opacity: 0.85; }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-primary { background: var(--vermillion); color: white; }
+  .btn-secondary { background: var(--asagi); color: var(--paper-dark); }
+  .btn-ghost { background: var(--line); color: #e8e3dc; }
+  .btn-danger { background: #3a2a26; color: #e88a7c; }
+  .btn-success { background: var(--asagi-dark); color: white; }
+
+  .buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* ===== トピック一覧 ===== */
+  .topic-list { list-style: none; padding: 0; margin: 0; }
+
+  .topic-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--paper-dark);
+    border-radius: 4px;
+    margin-bottom: 8px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--asagi);
+    transition: background 0.2s, border 0.2s;
+  }
+  .topic-item.is-active {
+    background: rgba(233, 75, 44, 0.1);
+    border-color: var(--vermillion);
+    border-left-color: var(--vermillion);
+    border-left-width: 3px;
+  }
+  .topic-item.is-done {
+    opacity: 0.5;
+    border-left-color: var(--sumi-light);
+  }
+  .topic-item.is-done .topic-main-text {
+    text-decoration: line-through;
+  }
+
+  .drag-handle {
+    cursor: grab;
+    color: #6a6058;
+    font-size: 16px;
+    user-select: none;
+    padding: 0 4px;
+  }
+  .drag-handle:active { cursor: grabbing; }
+
+  .topic-body { flex: 1; min-width: 0; }
+  .topic-main-text {
+    font-size: 14px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topic-sub-text {
+    font-size: 11px;
+    color: #9a9088;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 2px;
+  }
+
+  .topic-badges { display: flex; gap: 4px; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 2px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+  }
+  .badge-active { background: var(--vermillion); color: white; }
+  .badge-done { background: var(--sumi-light); color: white; }
+
+  .topic-actions { display: flex; gap: 6px; }
+  .topic-actions button {
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .empty {
+    text-align: center;
+    color: #6a6058;
+    font-size: 13px;
+    padding: 20px;
+  }
+
+  .status { font-size: 12px; color: #9a9088; margin-top: 8px; }
+  .status.ready { color: var(--asagi); }
+
+  .hint { font-size: 11px; color: #6a6058; margin-top: 4px; }
+
+  .topic-item.dragging { opacity: 0.4; }
+  .topic-item.drag-over { border-top: 2px solid var(--vermillion); }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>金魚 ─ Stream Topic Board</h1>
+
+  <!-- 追加パネル -->
+  <div class="panel">
+    <h2>トピックを追加</h2>
+    <div class="field">
+      <label>メインテキスト</label>
+      <input type="text" id="mainInput" placeholder="例：好きな食べ物の話" maxlength="60">
+    </div>
+    <div class="field">
+      <label>サブテキスト(任意)</label>
+      <textarea id="subInput" placeholder="例：辛いもの限定で" maxlength="120"></textarea>
+    </div>
+    <div class="row">
+      <div>
+        <label>ラベル</label>
+        <input type="text" id="labelInput" value="THEME" maxlength="20">
+      </div>
+      <div style="display: flex; align-items: flex-end;">
+        <button class="btn-primary" id="addBtn" style="width: 100%;">＋ トピック追加</button>
+      </div>
+    </div>
+    <div class="hint">※ Enterキーでも追加できます</div>
+  </div>
+
+  <!-- 全体操作 -->
+  <div class="panel">
+    <h2>全体操作</h2>
+    <div class="buttons">
+      <button class="btn-secondary" id="toggleVisibleBtn">▶ 画面に表示する</button>
+      <button class="btn-ghost" id="deselectBtn">⊘ 選択解除(待機状態へ)</button>
+      <button class="btn-ghost" id="resetDoneBtn">↻ 全ての済をクリア</button>
+      <button class="btn-danger" id="clearAllBtn">✕ トピック全削除</button>
+    </div>
+    <div class="status" id="status">Display接続待機中...</div>
+  </div>
+
+  <!-- トピック一覧 -->
+  <div class="panel">
+    <h2>トピック一覧 <span id="countDisplay" style="color:#6a6058;">(0)</span></h2>
+    <ul class="topic-list" id="topicList">
+      <li class="empty">トピックがまだありません</li>
+    </ul>
+    <div class="hint">※ ⠿ をドラッグで並べ替え可能</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const STORAGE_KEY = 'stream-topic-board-state-v1';
+const channel = new BroadcastChannel('stream-topic-board');
+
+const state = {
+  topics: [],
+  activeId: null,
+  visible: false, // displayに表示中かどうか
+};
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (Array.isArray(obj.topics)) state.topics = obj.topics;
+      if (obj.activeId !== undefined) state.activeId = obj.activeId;
+      // visibleは復元しない(配信開始時は必ず非表示から)
+    }
+  } catch (e) {
+    console.warn('load failed', e);
+  }
+}
+
+function sync() {
+  channel.postMessage({
+    type: 'sync',
+    topics: state.topics,
+    activeId: state.activeId,
+    visible: state.visible,
+  });
+  save();
+  render();
+}
+
+function genId() {
+  return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+}
+
+function addTopic(main, sub, label) {
+  if (!main.trim()) return;
+  state.topics.push({
+    id: genId(),
+    main: main.trim(),
+    sub: (sub || '').trim(),
+    label: (label || 'THEME').trim() || 'THEME',
+    done: false,
+  });
+  sync();
+}
+
+function removeTopic(id) {
+  state.topics = state.topics.filter(t => t.id !== id);
+  if (state.activeId === id) state.activeId = null;
+  sync();
+}
+
+function selectTopic(id) {
+  if (state.activeId === id) {
+    state.activeId = null;
+  } else {
+    if (state.activeId) {
+      const prev = state.topics.find(t => t.id === state.activeId);
+      if (prev) prev.done = true;
+    }
+    const next = state.topics.find(t => t.id === id);
+    if (next) next.done = false;
+    state.activeId = id;
+  }
+  sync();
+}
+
+function toggleDone(id) {
+  const t = state.topics.find(t => t.id === id);
+  if (!t) return;
+  if (state.activeId === id) {
+    state.activeId = null;
+    t.done = true;
+  } else {
+    t.done = !t.done;
+  }
+  sync();
+}
+
+function toggleVisible() {
+  state.visible = !state.visible;
+  // 専用メッセージで通知(syncも同時に走るが、show/hide-allの方が意図が明確)
+  if (state.visible) {
+    channel.postMessage({ type: 'show-all' });
+  } else {
+    channel.postMessage({ type: 'hide-all' });
+  }
+  sync();
+}
+
+function deselect() {
+  state.activeId = null;
+  sync();
+}
+
+function resetAllDone() {
+  state.topics.forEach(t => t.done = false);
+  sync();
+}
+
+function clearAll() {
+  if (!confirm('すべてのトピックを削除します。よろしいですか？')) return;
+  state.topics = [];
+  state.activeId = null;
+  sync();
+}
+
+/* ---------- ドラッグ並べ替え ---------- */
+let dragSrcId = null;
+
+function onDragStart(e, id) {
+  dragSrcId = id;
+  e.dataTransfer.effectAllowed = 'move';
+  e.currentTarget.classList.add('dragging');
+}
+function onDragOver(e) {
+  e.preventDefault();
+  e.currentTarget.classList.add('drag-over');
+}
+function onDragLeave(e) {
+  e.currentTarget.classList.remove('drag-over');
+}
+function onDrop(e, id) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  if (!dragSrcId || dragSrcId === id) return;
+  const srcIdx = state.topics.findIndex(t => t.id === dragSrcId);
+  const dstIdx = state.topics.findIndex(t => t.id === id);
+  if (srcIdx < 0 || dstIdx < 0) return;
+  const [moved] = state.topics.splice(srcIdx, 1);
+  state.topics.splice(dstIdx, 0, moved);
+  sync();
+}
+function onDragEnd(e) {
+  document.querySelectorAll('.topic-item').forEach(el => {
+    el.classList.remove('dragging', 'drag-over');
+  });
+  dragSrcId = null;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function render() {
+  const list = document.getElementById('topicList');
+  const count = document.getElementById('countDisplay');
+  list.innerHTML = '';
+  count.textContent = `(${state.topics.length})`;
+
+  // トグルボタンの状態反映
+  const toggleBtn = document.getElementById('toggleVisibleBtn');
+  if (toggleBtn) {
+    if (state.visible) {
+      toggleBtn.textContent = '■ 画面から隠す';
+      toggleBtn.className = 'btn-ghost';
+    } else {
+      toggleBtn.textContent = '▶ 画面に表示する';
+      toggleBtn.className = 'btn-secondary';
+    }
+  }
+
+  if (state.topics.length === 0) {
+    list.innerHTML = '<li class="empty">トピックがまだありません</li>';
+    return;
+  }
+
+  state.topics.forEach(t => {
+    const isActive = state.activeId === t.id;
+    const li = document.createElement('li');
+    li.className = 'topic-item';
+    if (isActive) li.classList.add('is-active');
+    if (t.done && !isActive) li.classList.add('is-done');
+    li.draggable = true;
+
+    li.innerHTML = `
+      <span class="drag-handle" title="ドラッグで並べ替え">⠿</span>
+      <div class="topic-body">
+        <div class="topic-main-text">${escapeHtml(t.main)}</div>
+        ${t.sub ? `<div class="topic-sub-text">${escapeHtml(t.sub)}</div>` : ''}
+      </div>
+      <div class="topic-badges">
+        ${isActive ? '<span class="badge badge-active">ON AIR</span>' : ''}
+        ${t.done && !isActive ? '<span class="badge badge-done">済</span>' : ''}
+      </div>
+      <div class="topic-actions">
+        <button class="${isActive ? 'btn-ghost' : 'btn-primary'}" data-act="select" data-id="${t.id}">
+          ${isActive ? '解除' : '選択'}
+        </button>
+        <button class="${t.done ? 'btn-success' : 'btn-ghost'}" data-act="done" data-id="${t.id}">
+          ${t.done ? '済解除' : '済にする'}
+        </button>
+        <button class="btn-danger" data-act="remove" data-id="${t.id}">削除</button>
+      </div>
+    `;
+
+    li.addEventListener('dragstart', e => onDragStart(e, t.id));
+    li.addEventListener('dragover', onDragOver);
+    li.addEventListener('dragleave', onDragLeave);
+    li.addEventListener('drop', e => onDrop(e, t.id));
+    li.addEventListener('dragend', onDragEnd);
+
+    list.appendChild(li);
+  });
+
+  list.querySelectorAll('button[data-act]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.id;
+      const act = btn.dataset.act;
+      if (act === 'select') selectTopic(id);
+      else if (act === 'done') toggleDone(id);
+      else if (act === 'remove') {
+        if (confirm('このトピックを削除しますか？')) removeTopic(id);
+      }
+    });
+  });
+}
+
+document.getElementById('addBtn').onclick = () => {
+  addTopic(
+    document.getElementById('mainInput').value,
+    document.getElementById('subInput').value,
+    document.getElementById('labelInput').value,
+  );
+  document.getElementById('mainInput').value = '';
+  document.getElementById('subInput').value = '';
+  document.getElementById('mainInput').focus();
+};
+
+document.getElementById('mainInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    document.getElementById('addBtn').click();
+  }
+});
+
+document.getElementById('deselectBtn').onclick = deselect;
+document.getElementById('resetDoneBtn').onclick = resetAllDone;
+document.getElementById('clearAllBtn').onclick = clearAll;
+document.getElementById('toggleVisibleBtn').onclick = toggleVisible;
+
+channel.onmessage = (e) => {
+  const data = e.data;
+  if (!data || !data.type) return;
+  if (data.type === 'display-ready') {
+    const st = document.getElementById('status');
+    st.textContent = '✓ Display接続OK';
+    st.classList.add('ready');
+    sync();
+  }
+};
+
+load();
+render();
+channel.postMessage({
+  type: 'sync',
+  topics: state.topics,
+  activeId: state.activeId,
+  visible: state.visible,
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stream Topic Board</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px 20px;
+    font-family: 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
+    background: #1f1a16;
+    color: #e8e3dc;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .container {
+    max-width: 640px;
+    width: 100%;
+  }
+  h1 {
+    color: #e94b2c;
+    font-size: 22px;
+    margin: 0 0 8px;
+    letter-spacing: 0.05em;
+  }
+  .lead {
+    color: #9a9088;
+    font-size: 13px;
+    margin: 0 0 32px;
+    line-height: 1.7;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  @media (max-width: 540px) {
+    .cards { grid-template-columns: 1fr; }
+  }
+  .card {
+    display: block;
+    padding: 24px 22px;
+    background: #2a2520;
+    border: 1px solid #3d3530;
+    border-left: 4px solid #7ed4c0;
+    border-radius: 6px;
+    color: #e8e3dc;
+    text-decoration: none;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: #e94b2c;
+    border-left-color: #e94b2c;
+    box-shadow: 0 8px 20px rgba(233, 75, 44, 0.25);
+  }
+  .card-label {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 2px;
+    background: rgba(126, 212, 192, 0.18);
+    color: #7ed4c0;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0 0 6px;
+  }
+  .card-desc {
+    font-size: 12px;
+    color: #9a9088;
+    line-height: 1.6;
+    margin: 0;
+  }
+  .usage {
+    padding: 20px;
+    background: #2a2520;
+    border-radius: 6px;
+    border: 1px solid #3d3530;
+  }
+  .usage h2 {
+    font-size: 13px;
+    color: #7ed4c0;
+    margin: 0 0 12px;
+    letter-spacing: 0.1em;
+  }
+  .usage ol {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: #c8c0b8;
+  }
+  .usage code {
+    background: #1f1a16;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 12px;
+    color: #e94b2c;
+  }
+  .note {
+    margin-top: 20px;
+    padding: 14px 16px;
+    background: rgba(233, 75, 44, 0.08);
+    border-left: 3px solid #e94b2c;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #c8c0b8;
+    line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Stream Topic Board</h1>
+  <p class="lead">OBS配信向けのトークテーマ進行ボード。コントローラからトピックを選ぶと、配信画面に「びゅーん」と反映されます。</p>
+
+  <div class="cards">
+    <a href="controller.html" class="card">
+      <span class="card-label">CONTROLLER</span>
+      <h2 class="card-title">▶ コントローラを開く</h2>
+      <p class="card-desc">配信者用の操作画面。トピックの追加・選択・済管理ができます。</p>
+    </a>
+    <a href="display.html" class="card" target="_blank">
+      <span class="card-label">DISPLAY</span>
+      <h2 class="card-title">▶ 配信画面を開く</h2>
+      <p class="card-desc">OBSのブラウザソースに登録するURL。透過背景です。</p>
+    </a>
+  </div>
+
+  <div class="usage">
+    <h2>使い方</h2>
+    <ol>
+      <li>OBSのブラウザソースに <code>display.html</code> のURLを登録</li>
+      <li>普段のブラウザで <code>controller.html</code> を開いて操作</li>
+      <li>「▶ 画面に表示する」でカードが入場、トピックを「選択」でアクティブ化</li>
+    </ol>
+    <div class="note">
+      <strong>※ 同じブラウザで両方を開く必要があります。</strong><br>
+      OBSの内蔵ブラウザとPCのブラウザは別プロセスなので、controllerはOBSと同じく内蔵ブラウザ経由で開くか、もしくは両方とも普段のPCブラウザで開いて、片方をOBSのウィンドウキャプチャで取り込むなどしてください。最も簡単なのは、OBSのブラウザソースに display.html を登録した上で、PCのブラウザで controller.html を開く構成です(同じChromeなら通信できます)。
+    </div>
+  </div>
+</div>
+</body>
+</html>
