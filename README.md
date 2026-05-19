@@ -2,50 +2,6 @@
 
 OBS配信向けの雑談トークテーマ進行ボード。HTML + バニラJSのみで動作します。
 
-## Github Pages での公開手順
-
-### 1. リポジトリを作る
-
-GitHubで新規リポジトリを作成します（例：`stream-topic-board`）。
-
-### 2. ファイルをアップロード
-
-このフォルダの中身を全部アップロードします:
-
-- `index.html`
-- `controller.html`
-- `display.html`
-- `.nojekyll`
-- `README.md`
-
-ブラウザのドラッグ&ドロップでもOKです。
-
-### 3. Github Pages を有効化
-
-リポジトリの **Settings → Pages** で:
-
-- **Source**: `Deploy from a branch`
-- **Branch**: `main` / `/(root)`
-- **Save** をクリック
-
-数十秒〜1分ほど待つと、`https://<ユーザー名>.github.io/<リポジトリ名>/` でアクセスできるようになります。
-
-### 4. OBSのブラウザソースに登録
-
-- URL: `https://<ユーザー名>.github.io/<リポジトリ名>/display.html`
-- 幅 × 高さ: 配信解像度に合わせる（例：1920 × 1080）
-- カスタムCSS: 空欄でOK（透過が効きます）
-
-### 5. コントローラを開く
-
-普段使っているブラウザで:
-
-```
-https://<ユーザー名>.github.io/<リポジトリ名>/controller.html
-```
-
-を開きます。Chromeのブックマークに入れておくと配信前にすぐ開けて便利です。
-
 ## 動作のしくみ
 
 - **通信**: `BroadcastChannel` API（同一オリジン内の別タブ・別ウィンドウ間で通信）
